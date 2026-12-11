@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every pull request, not only those targeting main. A branch in a stack
+  # has to be green on its own, or the pipeline is theatre.
   pull_request:
-    branches: [main]
 
 # A deploy is never manual. Green pipeline or nothing.
 jobs:
