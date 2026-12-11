@@ -1,0 +1,35 @@
+# Build output
+target/
+build/
+*.jar
+*.war
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets — never commit these
+.env
+.env.local
+*.pem
+*.key
+
+# Logs
+*.log
+logs/
+
+# jqwik test state
+.jqwik-database

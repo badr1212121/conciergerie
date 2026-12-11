@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: conciergerie-db
+    environment:
+      POSTGRES_DB: conciergerie
+      POSTGRES_USER: conciergerie
+      POSTGRES_PASSWORD: conciergerie
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conciergerie"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Catches outgoing mail in development so nothing reaches a real inbox.
+  mail:
+    image: axllent/mailpit:latest
+    container_name: conciergerie-mail
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  db-data:
