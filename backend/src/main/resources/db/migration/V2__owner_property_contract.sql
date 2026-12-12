@@ -53,7 +53,7 @@ CREATE TABLE contract (
     commission_basis    text NOT NULL,
     settlement_model    text NOT NULL,
     auto_approve_limit  numeric(12,2) NOT NULL DEFAULT 500.00,
-    currency            char(3) NOT NULL DEFAULT 'MAD',
+    currency            varchar(3) NOT NULL DEFAULT 'MAD',
     report_day          int NOT NULL DEFAULT 5,
 
     status              text NOT NULL DEFAULT 'ACTIVE',
