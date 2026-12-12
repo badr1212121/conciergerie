@@ -50,36 +50,23 @@ class ApplicationStartupTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("the database really rejects overlapping ranges")
-    void databaseEnforcesNonOverlap() {
+    @DisplayName("the booking table carries its exclusion constraint")
+    void bookingHasTheOverlapConstraint() {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 
-        // A throwaway table with the same constraint shape the booking table
-        // will use, proving the mechanism works before we depend on it.
-        jdbc.execute("""
-                CREATE TEMPORARY TABLE overlap_probe (
-                    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                    property_id uuid NOT NULL,
-                    check_in    date NOT NULL,
-                    check_out   date NOT NULL,
-                    EXCLUDE USING gist (
-                        property_id WITH =,
-                        daterange(check_in, check_out, '[)') WITH &&
-                    )
-                ) ON COMMIT DROP
-                """);
+        // The constraint's behaviour is exercised in
+        // BookingOverlapIntegrationTest; here we only assert that the
+        // migration actually created it, so a dropped constraint is caught
+        // immediately rather than via a mysterious double booking.
+        Integer present = jdbc.queryForObject("""
+                SELECT count(*)
+                FROM pg_constraint
+                WHERE conname = 'booking_no_overlap'
+                  AND contype = 'x'
+                """, Integer.class);
 
-        String property = "11111111-1111-1111-1111-111111111111";
-        jdbc.update("INSERT INTO overlap_probe (property_id, check_in, check_out) "
-                + "VALUES (?::uuid, ?::date, ?::date)", property, "2026-12-10", "2026-12-15");
-
-        // Starting on the checkout day is allowed — the interval is half-open.
-        jdbc.update("INSERT INTO overlap_probe (property_id, check_in, check_out) "
-                + "VALUES (?::uuid, ?::date, ?::date)", property, "2026-12-15", "2026-12-20");
-
-        Integer rows = jdbc.queryForObject(
-                "SELECT count(*) FROM overlap_probe", Integer.class);
-
-        assertThat(rows).isEqualTo(2);
+        assertThat(present)
+                .as("booking_no_overlap must exist as an exclusion constraint")
+                .isEqualTo(1);
     }
 }
