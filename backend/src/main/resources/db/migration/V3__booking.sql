@@ -19,7 +19,7 @@ CREATE TABLE booking (
     gross_amount   numeric(12,2) NOT NULL,
     platform_fee   numeric(12,2) NOT NULL DEFAULT 0,
     cleaning_fee   numeric(12,2) NOT NULL DEFAULT 0,
-    currency       char(3) NOT NULL DEFAULT 'MAD',
+    currency       varchar(3) NOT NULL DEFAULT 'MAD',
 
     source         text NOT NULL,
     external_ref   text,          -- the Airbnb code; the matching key for sync later

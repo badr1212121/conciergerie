@@ -53,8 +53,11 @@ public class Booking {
     @Column(name = "cleaning_fee", nullable = false, precision = 12, scale = 2)
     private BigDecimal cleaningFee;
 
+    // varchar(3), not char(3): PostgreSQL reports CHAR as "bpchar", which
+    // Hibernate's schema validation will not reconcile with any declared
+    // type. varchar stores ISO 4217 codes identically and validates cleanly.
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 3)
     private Money.Currency currency;
 
     @Enumerated(EnumType.STRING)

@@ -29,7 +29,16 @@ interface BookingRepository extends JpaRepository<Booking, UUID> {
                                @Param("periodEnd") LocalDate periodEnd,
                                @Param("statuses") List<BookingStatus> statuses);
 
-    List<Booking> findByStatusAndCheckIn(BookingStatus status, LocalDate checkIn);
+    /**
+     * Explicit queries rather than derived names: Spring Data parses
+     * "findByStatusAndCheckIn" as status AND check ... In, because "In" is a
+     * keyword. Property names that contain keywords have to be spelled out.
+     */
+    @Query("SELECT b FROM Booking b WHERE b.status = :status AND b.checkIn = :date")
+    List<Booking> findArrivingOn(@Param("status") BookingStatus status,
+                                 @Param("date") LocalDate date);
 
-    List<Booking> findByStatusAndCheckOut(BookingStatus status, LocalDate checkOut);
+    @Query("SELECT b FROM Booking b WHERE b.status = :status AND b.checkOut = :date")
+    List<Booking> findDepartingOn(@Param("status") BookingStatus status,
+                                  @Param("date") LocalDate date);
 }
