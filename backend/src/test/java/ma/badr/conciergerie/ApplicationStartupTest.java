@@ -1,8 +1,10 @@
 package ma.badr.conciergerie;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import javax.sql.DataSource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,36 +52,45 @@ class ApplicationStartupTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("the database really rejects overlapping ranges")
-    void databaseEnforcesNonOverlap() {
+    @DisplayName("an exclusion constraint can actually be created")
+    void exclusionConstraintsCanBeCreated() {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 
-        // A throwaway table with the same constraint shape the booking table
-        // will use, proving the mechanism works before we depend on it.
+        // Proves the mechanism works on this database before anything
+        // depends on it. The booking table's own constraint is asserted
+        // where that table is introduced.
         jdbc.execute("""
-                CREATE TEMPORARY TABLE overlap_probe (
+                CREATE TABLE exclusion_probe (
                     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
                     property_id uuid NOT NULL,
-                    check_in    date NOT NULL,
-                    check_out   date NOT NULL,
+                    starts_on   date NOT NULL,
+                    ends_on     date NOT NULL,
                     EXCLUDE USING gist (
                         property_id WITH =,
-                        daterange(check_in, check_out, '[)') WITH &&
+                        daterange(starts_on, ends_on, '[)') WITH &&
                     )
-                ) ON COMMIT DROP
+                )
                 """);
 
-        String property = "11111111-1111-1111-1111-111111111111";
-        jdbc.update("INSERT INTO overlap_probe (property_id, check_in, check_out) "
-                + "VALUES (?::uuid, ?::date, ?::date)", property, "2026-12-10", "2026-12-15");
+        try {
+            String property = "11111111-1111-1111-1111-111111111111";
+            jdbc.update("INSERT INTO exclusion_probe (property_id, starts_on, ends_on) "
+                    + "VALUES (?::uuid, ?::date, ?::date)",
+                    property, "2026-12-10", "2026-12-15");
 
-        // Starting on the checkout day is allowed — the interval is half-open.
-        jdbc.update("INSERT INTO overlap_probe (property_id, check_in, check_out) "
-                + "VALUES (?::uuid, ?::date, ?::date)", property, "2026-12-15", "2026-12-20");
+            // Half-open: starting on the end date is not an overlap.
+            jdbc.update("INSERT INTO exclusion_probe (property_id, starts_on, ends_on) "
+                    + "VALUES (?::uuid, ?::date, ?::date)",
+                    property, "2026-12-15", "2026-12-20");
 
-        Integer rows = jdbc.queryForObject(
-                "SELECT count(*) FROM overlap_probe", Integer.class);
-
-        assertThat(rows).isEqualTo(2);
+            assertThatThrownBy(() ->
+                    jdbc.update("INSERT INTO exclusion_probe (property_id, starts_on, ends_on) "
+                            + "VALUES (?::uuid, ?::date, ?::date)",
+                            property, "2026-12-12", "2026-12-17"))
+                    .as("an overlapping range must be rejected by the database")
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            jdbc.execute("DROP TABLE exclusion_probe");
+        }
     }
 }
