@@ -22,11 +22,26 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      # Maven Central rate-limits (HTTP 429) often enough that an unprotected
+      # build fails for reasons that have nothing to do with the code. A CI
+      # that cries wolf gets ignored, so downloads retry before giving up.
+      - name: Resolve dependencies
+        working-directory: backend
+        run: >
+          mvn -B -ntp
+          -Dmaven.wagon.httpconnectionManager.ttlSeconds=120
+          -Dmaven.wagon.http.retryHandler.count=5
+          -Dmaven.wagon.http.retryHandler.requestSentEnabled=true
+          dependency:go-offline
+
       # Unit tests, integration tests (Testcontainers starts its own
       # PostgreSQL), ArchUnit boundary rules — all in one run.
       - name: Build and test
         working-directory: backend
-        run: mvn -B verify
+        run: >
+          mvn -B -ntp
+          -Dmaven.wagon.http.retryHandler.count=5
+          verify
 
       - name: Publish test report
         if: always()
