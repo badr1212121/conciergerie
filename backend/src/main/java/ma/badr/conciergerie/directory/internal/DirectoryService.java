@@ -9,6 +9,8 @@ import ma.badr.conciergerie.directory.api.DirectoryQueryApi;
 import ma.badr.conciergerie.directory.api.OwnerSummary;
 import ma.badr.conciergerie.directory.api.PropertyStatus;
 import ma.badr.conciergerie.directory.api.PropertySummary;
+import ma.badr.conciergerie.directory.api.VendorSummary;
+import ma.badr.conciergerie.directory.api.VendorType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,11 +20,14 @@ public class DirectoryService implements DirectoryQueryApi {
 
     private final OwnerRepository owners;
     private final PropertyRepository properties;
+    private final VendorRepository vendors;
     private final Clock clock;
 
-    DirectoryService(OwnerRepository owners, PropertyRepository properties, Clock clock) {
+    DirectoryService(OwnerRepository owners, PropertyRepository properties,
+                     VendorRepository vendors, Clock clock) {
         this.owners = owners;
         this.properties = properties;
+        this.vendors = vendors;
         this.clock = clock;
     }
 
@@ -39,6 +44,44 @@ public class DirectoryService implements DirectoryQueryApi {
         Property property = Property.create(ownerId, name, address, district, city,
                 capacity, bedrooms, Instant.now(clock));
         return properties.save(property).id();
+    }
+
+    public UUID registerVendor(String name, VendorType type, String phone, String notes) {
+        Vendor vendor = Vendor.create(name, type, phone, notes, Instant.now(clock));
+        return vendors.save(vendor).id();
+    }
+
+    public void rateVendor(UUID vendorId, int stars) {
+        require(vendorId).rate(stars);
+    }
+
+    /** Deactivated, not deleted — past expenses still point at them. */
+    public void deactivateVendor(UUID vendorId) {
+        require(vendorId).deactivate();
+    }
+
+    @Transactional(readOnly = true)
+    public List<VendorSummary> activeVendors() {
+        return vendors.findByActiveTrueOrderByNameAsc().stream()
+                .map(DirectoryService::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<VendorSummary> activeVendorsOfType(VendorType type) {
+        return vendors.findByTypeAndActiveTrueOrderByNameAsc(type).stream()
+                .map(DirectoryService::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<VendorSummary> findVendor(UUID vendorId) {
+        return vendors.findById(vendorId).map(DirectoryService::toSummary);
+    }
+
+    private Vendor require(UUID vendorId) {
+        return vendors.findById(vendorId)
+                .orElseThrow(() -> new VendorNotFoundException(vendorId));
     }
 
     @Override
@@ -77,6 +120,11 @@ public class DirectoryService implements DirectoryQueryApi {
     private static PropertySummary toSummary(Property p) {
         return new PropertySummary(p.id(), p.ownerId(), p.name(), p.district(),
                 p.city(), p.capacity(), p.status());
+    }
+
+    private static VendorSummary toSummary(Vendor v) {
+        return new VendorSummary(v.id(), v.name(), v.type(), v.phone(),
+                v.rating(), v.isActive());
     }
 
     private static OwnerSummary toSummary(Owner o) {
